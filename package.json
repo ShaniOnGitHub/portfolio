@@ -10,6 +10,9 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
+    "test": "npx tsx --test scripts/test-unit.ts",
+    "eval": "npx tsx scripts/eval-runner.ts",
+    "build:faqs": "node scripts/build-faqs-db.cjs",
     "build:index": "node scripts/build-knowledge-index.cjs"
   },
   "dependencies": {
