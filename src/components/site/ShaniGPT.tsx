@@ -1,150 +1,29 @@
 import { useEffect, useRef, useState } from "react";
-import { Send } from "lucide-react";
+import { Send, Sparkles } from "lucide-react";
+import { shangptClient, ClientModelState } from "../../lib/worker-client";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-type Msg = { role: "user" | "assistant"; content: string };
-
-type KnowledgeChunk = {
-  question: string;
-  answer: string;
-  vector: number[];
+type Msg = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  suggestions?: string[];
+  decision?: "answer" | "clarify" | "fallback";
 };
-
-// ─── Constants ────────────────────────────────────────────────────────────────
-const SIMILARITY_THRESHOLD = 0.45;
-
-const FALLBACK =
-  "I don't have specific information on that. Try one of the suggested questions above, or reach out directly at roshaanali128@gmail.com.";
 
 const CHIPS = [
   "Who is Shani?",
-  "What's his AI/tech stack?",
+  "What is your tech stack?",
   "What has he built?",
   "What certifications does he have?",
-  "How can I contact him?",
+  "How can I contact Shani?",
 ];
-
-// ─── Cosine similarity ────────────────────────────────────────────────────────
-// Since vectors inside index and query vectors are both normalized at creation time,
-// cosine similarity is mathematically equivalent to the dot product.
-function cosineSimilarity(a: number[], b: number[]): number {
-  let dot = 0;
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-  }
-  return dot;
-}
-
-// ─── Module-level singletons (persist across renders) ─────────────────────────
-let _extractor: ((texts: string | string[], opts?: Record<string, unknown>) => Promise<{ tolist?: () => number[][], data: Float32Array, dims: number[] }>) | null = null;
-let _index: KnowledgeChunk[] | null = null;
-
-async function getExtractor() {
-  if (_extractor) return _extractor;
-  // Dynamic import so the heavy library is only loaded when the user interacts
-  const { pipeline, env } = await import("@xenova/transformers");
-  
-  // Speed up model loading on serverless hosting like Vercel:
-  // Disable local model paths to bypass checking for files on Vercel's serverless routes,
-  // which prevents slow, redundant 404 responses.
-  env.allowLocalModels = false;
-  env.useBrowserCache = true;
-  
-  const hasWebGPU = typeof navigator !== "undefined" && !!navigator.gpu;
-  
-  if (hasWebGPU) {
-    try {
-      _extractor = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", {
-        quantized: true,
-        device: "webgpu",
-      }) as typeof _extractor;
-      return _extractor!;
-    } catch (e) {
-      console.warn("WebGPU initialization failed, falling back to WASM/CPU backend:", e);
-    }
-  }
-
-  _extractor = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", {
-    quantized: true,
-  }) as typeof _extractor;
-  
-  return _extractor!;
-}
-
-async function getIndex(): Promise<KnowledgeChunk[]> {
-  if (_index) return _index;
-  const res = await fetch("/knowledge-index.json");
-  if (!res.ok) throw new Error("Failed to load knowledge index");
-  _index = await res.json();
-  return _index!;
-}
-
-async function embedQuery(text: string): Promise<number[]> {
-  const extractor = await getExtractor();
-  const output = await extractor!(text, { pooling: "mean", normalize: true });
-  if (output.tolist) return output.tolist()[0];
-  const dim = output.dims[1];
-  return Array.from(output.data.slice(0, dim));
-}
-
-function getKeywordOverlap(q: string, target: string): number {
-  const qWords = new Set(q.toLowerCase().replace(/[?.,!]/g, "").split(/\s+/).filter(w => w.length > 1));
-  const targetWords = new Set(target.toLowerCase().replace(/[?.,!]/g, "").split(/\s+/).filter(w => w.length > 1));
-  let matchCount = 0;
-  qWords.forEach(w => {
-    if (targetWords.has(w)) matchCount++;
-  });
-  if (qWords.size === 0) return 0;
-  return matchCount / qWords.size;
-}
-
-const GREETINGS = ["hi", "hello", "hey", "hi there", "yo", "greetings", "hello there", "hey there", "good morning", "good afternoon"];
-
-function isGreeting(q: string): boolean {
-  const clean = q.toLowerCase().replace(/[?.,!]/g, "").trim();
-  return GREETINGS.includes(clean);
-}
-
-async function retrieveAnswer(query: string): Promise<string> {
-  // Check for standard short greetings first to bypass embedding execution entirely
-  if (isGreeting(query)) {
-    return "Hi! I'm ShaniGPT — ask me anything about Shani's work, background, or projects. Try one of the suggested questions above to get started.";
-  }
-
-  const [queryVec, index] = await Promise.all([embedQuery(query), getIndex()]);
-
-  let bestScore = -1;
-  let bestAnswer = FALLBACK;
-
-  for (const chunk of index) {
-    const semantic = cosineSimilarity(queryVec, chunk.vector);
-    const keyword = getKeywordOverlap(query, chunk.question);
-
-    // Scale down keyword weight for single-word queries except standard greetings
-    const qWords = query.toLowerCase().replace(/[?.,!]/g, "").split(/\s+/).filter(w => w.length > 1);
-    const isGreetingWord = qWords.some(w => GREETINGS.includes(w));
-    const keywordWeight = (qWords.length >= 2 || isGreetingWord) ? 0.3 : 0.05;
-
-    const score = semantic + keyword * keywordWeight;
-
-    if (score > bestScore) {
-      bestScore = score;
-      bestAnswer = chunk.answer;
-    }
-  }
-
-  if (bestScore < SIMILARITY_THRESHOLD) return FALLBACK;
-  return bestAnswer;
-}
-
-// ─── Component ────────────────────────────────────────────────────────────────
-type ModelState = "idle" | "loading" | "ready" | "error";
 
 export function ShaniGPT() {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [searching, setSearching] = useState(false);
-  const [modelState, setModelState] = useState<ModelState>("idle");
+  const [modelState, setModelState] = useState<ClientModelState>("idle");
+  const [deviceUsed, setDeviceUsed] = useState<"webgpu" | "wasm">();
   const [showLoader, setShowLoader] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
 
@@ -152,33 +31,26 @@ export function ShaniGPT() {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, searching]);
 
-  async function warmUp(silent = true) {
-    if (!silent) setShowLoader(true);
-    if (modelState !== "idle") return;
-    setModelState("loading");
-    try {
-      await Promise.all([getExtractor(), getIndex()]);
-      setModelState("ready");
-    } catch {
-      setModelState("error");
-    }
-  }
+  // Subscribe to worker client status
+  useEffect(() => {
+    const unsub = shangptClient.onStateChange((state, device) => {
+      setModelState(state);
+      if (device) setDeviceUsed(device);
+    });
+    return () => unsub();
+  }, []);
 
-  // Preload the model immediately upon component mount.
-  // Because this component is lazy-loaded and only mounts when entering the viewport,
-  // this ensures preloading only triggers when the user is scrolled near the section.
+  // Preload worker and model during idle browser time
   useEffect(() => {
     const timer = setTimeout(() => {
       if (typeof window !== "undefined") {
         if ("requestIdleCallback" in window) {
-          window.requestIdleCallback(() => {
-            warmUp(true);
-          });
+          window.requestIdleCallback(() => shangptClient.warmUp());
         } else {
-          warmUp(true);
+          shangptClient.warmUp();
         }
       }
-    }, 100);
+    }, 200);
     return () => clearTimeout(timer);
   }, []);
 
@@ -186,41 +58,40 @@ export function ShaniGPT() {
     const q = text.trim();
     if (!q || searching) return;
 
-    setMessages((m) => [...m, { role: "user", content: q }]);
+    const userMsgId = `user_${Date.now()}`;
+    setMessages((m) => [...m, { id: userMsgId, role: "user", content: q }]);
     setInput("");
 
-    // Bypassing loader/model initialization if it's a simple greeting
-    if (isGreeting(q)) {
+    // Start search
+    setSearching(true);
+    setShowLoader(true);
+
+    try {
+      const decision = await shangptClient.ask(q);
       setMessages((m) => [
         ...m,
         {
+          id: `bot_${Date.now()}`,
           role: "assistant",
-          content: "Hi! I'm ShaniGPT — ask me anything about Shani's work, background, or projects. Try one of the suggested questions above to get started."
-        }
+          content: decision.answerText || "I don't have details on that right now.",
+          suggestions: decision.suggestions,
+          decision: decision.decision,
+        },
       ]);
-      return;
-    }
-
-    // Trigger loader visibility and model warm up if not ready
-    setShowLoader(true);
-    if (modelState === "idle" || modelState === "loading") {
-      setModelState("loading");
-      warmUp(false);
-    }
-    setSearching(true);
-
-    try {
-      const answer = await retrieveAnswer(q);
-      setModelState("ready");
-      setMessages((m) => [...m, { role: "assistant", content: answer }]);
     } catch {
       setMessages((m) => [
         ...m,
-        { role: "assistant", content: "Something went wrong loading the knowledge base. Please refresh and try again." },
+        {
+          id: `bot_${Date.now()}`,
+          role: "assistant",
+          content: "Something went wrong processing your request. Please try again.",
+          suggestions: CHIPS.slice(0, 3),
+          decision: "fallback",
+        },
       ]);
-      setModelState("error");
     } finally {
       setSearching(false);
+      setShowLoader(false);
     }
   }
 
@@ -229,11 +100,19 @@ export function ShaniGPT() {
       {/* Header */}
       <div className="text-center">
         <p className="kicker justify-center">
-          <span className="dot-live" /> Ask ShaniGPT
+          <span className="dot-live" /> Ask ShanGPT
         </p>
         <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Ask me anything.</h2>
-        <p className="mono mt-2 text-xs text-muted-foreground/60">
-          Runs 100% in your browser: all layers online.
+        <p className="mono mt-2 text-xs text-muted-foreground/60 flex items-center justify-center gap-1.5">
+          <span>Runs 100% in your browser</span>
+          <span>•</span>
+          <span>Off-thread Web Worker</span>
+          {deviceUsed && (
+            <>
+              <span>•</span>
+              <span className="uppercase text-ember font-semibold">{deviceUsed}</span>
+            </>
+          )}
         </p>
       </div>
 
@@ -253,14 +132,17 @@ export function ShaniGPT() {
 
       {/* Input form */}
       <form
-        onSubmit={(e) => { e.preventDefault(); send(input); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(input);
+        }}
         className="mt-6 flex items-center gap-2 rounded-2xl border border-border bg-card/70 p-2 shadow-[0_0_40px_oklch(0.68_0.19_42/0.08)] backdrop-blur"
       >
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          onFocus={() => warmUp(false)}
-          placeholder="Ask me anything about Shani..."
+          onFocus={() => shangptClient.warmUp()}
+          placeholder="Ask about Shani's tech stack, projects, or fun easter eggs..."
           className="mono flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground/70"
         />
         <button
@@ -276,7 +158,7 @@ export function ShaniGPT() {
       {/* Model loading banner */}
       {modelState === "loading" && !searching && showLoader && (
         <p className="mono mt-3 text-center text-xs text-muted-foreground/60 animate-pulse">
-          Still warming up, one sec... (first-time model download, cached after this)
+          Warming up local AI model in background worker...
         </p>
       )}
 
@@ -284,25 +166,46 @@ export function ShaniGPT() {
       {(messages.length > 0 || searching) && (
         <div
           ref={logRef}
-          className="mono mt-6 max-h-[420px] space-y-3 overflow-y-auto rounded-2xl border border-border bg-card/40 p-4 text-sm"
+          className="mono mt-6 max-h-[440px] space-y-3 overflow-y-auto rounded-2xl border border-border bg-card/40 p-4 text-sm"
         >
-          {messages.map((m, i) => (
+          {messages.map((m) => (
             <div
-              key={i}
+              key={m.id}
               className={
                 m.role === "user"
                   ? "ml-auto max-w-[85%] rounded-2xl rounded-tr-sm bg-secondary px-4 py-2.5 text-foreground"
-                  : "mr-auto max-w-[85%] rounded-2xl rounded-tl-sm border border-ember/20 bg-background/60 px-4 py-2.5 text-foreground"
+                  : "mr-auto max-w-[88%] rounded-2xl rounded-tl-sm border border-ember/20 bg-background/70 px-4 py-3 text-foreground"
               }
             >
-              {m.content}
+              <div>{m.content}</div>
+
+              {/* Follow-up suggestion pills */}
+              {m.role === "assistant" && m.suggestions && m.suggestions.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border/40 pt-2.5">
+                  <span className="w-full text-[10px] text-muted-foreground/70 mb-0.5 flex items-center gap-1">
+                    <Sparkles className="h-3 w-3 text-ember" />
+                    {m.decision === "clarify" ? "Did you mean:" : "Suggested next:"}
+                  </span>
+                  {m.suggestions.map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => send(s)}
+                      disabled={searching}
+                      className="mono rounded-lg border border-border/80 bg-card/70 px-2.5 py-1 text-[11px] text-muted-foreground transition-all hover:border-ember/60 hover:text-foreground hover:bg-card active:scale-[0.98] disabled:opacity-50"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
+
           {searching && (
             <div className="mr-auto max-w-[85%] rounded-2xl rounded-tl-sm border border-ember/20 bg-background/60 px-4 py-2.5 text-muted-foreground">
               <span className="inline-flex items-center gap-2">
                 <span className="dot-live animate-pulse" />
-                {modelState === "loading" ? "Still warming up, one sec..." : "Searching…"}
+                {modelState === "loading" ? "Warming up local engine..." : "Searching…"}
               </span>
             </div>
           )}

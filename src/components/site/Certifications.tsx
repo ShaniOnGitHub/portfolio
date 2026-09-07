@@ -10,7 +10,6 @@ function BadgeImage() {
   );
 }
 
-
 export function Certifications() {
   return (
     <section className="relative z-10 mx-auto max-w-6xl px-6 py-24">
@@ -30,8 +29,8 @@ export function Certifications() {
             </h3>
             <p className="mono mt-1 text-xs text-muted-foreground">Issuer: Coursera × IBM</p>
             <p className="mt-3 text-sm text-muted-foreground">
-              Covers retrieval-augmented generation pipelines, agentic workflow design, and
-              applied LLM orchestration.
+              Covers retrieval-augmented generation pipelines, agentic workflow design, and applied
+              LLM orchestration.
             </p>
           </div>
         </div>

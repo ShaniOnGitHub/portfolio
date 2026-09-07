@@ -11,10 +11,7 @@ export function Currently() {
         Building SmartExam, an AI-assisted online exam proctoring platform: owning the Student
         Portal and Notifications modules.
       </p>
-      <Link
-        to="/work"
-        className="mono mt-6 inline-flex text-sm text-ember hover:opacity-80"
-      >
+      <Link to="/work" className="mono mt-6 inline-flex text-sm text-ember hover:opacity-80">
         See the full path ↗
       </Link>
     </section>

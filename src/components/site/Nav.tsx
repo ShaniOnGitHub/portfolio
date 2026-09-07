@@ -26,7 +26,6 @@ export function Nav() {
           ))}
         </div>
         <div className="flex items-center gap-2">
-
           <a
             href="https://cal.com/roshaan"
             target="_blank"

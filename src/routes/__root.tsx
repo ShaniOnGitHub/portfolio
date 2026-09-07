@@ -126,20 +126,18 @@ function RootShell({ children }: { children: ReactNode }) {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Person",
-    "name": "Roshaan Ali Shah",
-    "alternateName": "Shani",
-    "url": "https://roshaandev.vercel.app/",
-    "jobTitle": "AI Engineer",
-    "description": "Final-year Software Engineering student and AI engineer building RAG systems, multi-model AI assistants, and AI automation products.",
-    "address": {
+    name: "Roshaan Ali Shah",
+    alternateName: "Shani",
+    url: "https://roshaandev.vercel.app/",
+    jobTitle: "AI Engineer",
+    description:
+      "Final-year Software Engineering student and AI engineer building RAG systems, multi-model AI assistants, and AI automation products.",
+    address: {
       "@type": "PostalAddress",
-      "addressLocality": "Islamabad",
-      "addressCountry": "PK"
+      addressLocality: "Islamabad",
+      addressCountry: "PK",
     },
-    "sameAs": [
-      "https://github.com/ShaniOnGitHub",
-      "https://linkedin.com/in/roshaan-ali-shah"
-    ]
+    sameAs: ["https://github.com/ShaniOnGitHub", "https://linkedin.com/in/roshaan-ali-shah"],
   };
 
   return (

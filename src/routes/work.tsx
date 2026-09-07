@@ -68,7 +68,10 @@ function WorkPage() {
 
         <div className="mt-12 divide-y divide-border/60 border-y border-border/60">
           {roles.map((r) => (
-            <div key={r.title + r.org} className="grid gap-4 py-8 md:grid-cols-[1fr_2fr_auto] md:items-start">
+            <div
+              key={r.title + r.org}
+              className="grid gap-4 py-8 md:grid-cols-[1fr_2fr_auto] md:items-start"
+            >
               <div>
                 <h3 className="text-lg font-semibold">{r.title}</h3>
                 <p className="mono text-xs text-ember">{r.org}</p>

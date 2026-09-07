@@ -53,12 +53,17 @@ const projects: Project[] = [
       <div className="mono h-full p-3 text-[10px]">
         <div className="font-semibold">Today's calls</div>
         <div className="mt-2 space-y-1.5">
-          {["Booked · 10:15", "Booked · 11:40", "Callback · 14:00", "Cancelled · 15:30"].map((t) => (
-            <div key={t} className="flex items-center justify-between rounded border border-border px-2 py-1">
-              <span>{t}</span>
-              <span className="text-ember">●</span>
-            </div>
-          ))}
+          {["Booked · 10:15", "Booked · 11:40", "Callback · 14:00", "Cancelled · 15:30"].map(
+            (t) => (
+              <div
+                key={t}
+                className="flex items-center justify-between rounded border border-border px-2 py-1"
+              >
+                <span>{t}</span>
+                <span className="text-ember">●</span>
+              </div>
+            ),
+          )}
         </div>
       </div>
     ),

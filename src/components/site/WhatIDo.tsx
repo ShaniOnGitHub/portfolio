@@ -21,7 +21,6 @@ const items = [
   },
 ];
 
-
 export function WhatIDo() {
   return (
     <section id="about" className="relative z-10 mx-auto max-w-6xl px-6 py-24">

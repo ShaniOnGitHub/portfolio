@@ -26,7 +26,11 @@ type JourneySectionProps = {
   limit?: number;
 };
 
-export function JourneySection({ showIntro = true, showViewAllLink = false, limit }: JourneySectionProps) {
+export function JourneySection({
+  showIntro = true,
+  showViewAllLink = false,
+  limit,
+}: JourneySectionProps) {
   const entries = limit ? journeyEntries.slice(0, limit) : journeyEntries;
 
   return (
