@@ -29,7 +29,9 @@ async function extractQAPairs(pdfPath) {
   if (data && data.text) {
     text = data.text;
   } else if (data && data.Pages) {
-    text = data.Pages.map((p) => p.Texts?.map((t) => decodeURIComponent(t.R?.[0]?.T ?? "")).join(" ") ?? "").join("\n");
+    text = data.Pages.map(
+      (p) => p.Texts?.map((t) => decodeURIComponent(t.R?.[0]?.T ?? "")).join(" ") ?? "",
+    ).join("\n");
   }
 
   const pairs = [];
@@ -80,11 +82,13 @@ async function extractQAPairs(pdfPath) {
 // ─── Embedding ───────────────────────────────────────────────────────────────
 async function embedTexts(texts, extractor) {
   const output = await extractor(texts, { pooling: "mean", normalize: true });
-  return output.tolist ? output.tolist() : Array.from(output.data).reduce((acc, _, i) => {
-    const dim = output.dims[1];
-    if (i % dim === 0) acc.push(Array.from(output.data.slice(i, i + dim)));
-    return acc;
-  }, []);
+  return output.tolist
+    ? output.tolist()
+    : Array.from(output.data).reduce((acc, _, i) => {
+        const dim = output.dims[1];
+        if (i % dim === 0) acc.push(Array.from(output.data.slice(i, i + dim)));
+        return acc;
+      }, []);
 }
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
@@ -130,4 +134,7 @@ async function main() {
   console.log(`   ${index.length} chunks, vector dim: ${index[0]?.vector?.length ?? "?"}`);
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
