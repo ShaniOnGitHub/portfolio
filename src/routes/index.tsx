@@ -7,12 +7,13 @@ import { WhatIDo } from "@/components/site/WhatIDo";
 import { Certifications } from "@/components/site/Certifications";
 import { Currently } from "@/components/site/Currently";
 import { JourneySection } from "@/components/site/JourneySection";
+import { GithubContributions } from "@/components/site/GithubContributions";
 import { Closing } from "@/components/site/Closing";
 import { Footer } from "@/components/site/Footer";
 import { SectionDivider } from "@/components/site/SectionDivider";
 
 const LazyShaniGPT = lazy(() =>
-  import("@/components/site/ShaniGPT").then((m) => ({ default: m.ShaniGPT }))
+  import("@/components/site/ShaniGPT").then((m) => ({ default: m.ShaniGPT })),
 );
 
 function ShaniGPTLazyWrapper() {
@@ -27,7 +28,7 @@ function ShaniGPTLazyWrapper() {
           observer.disconnect();
         }
       },
-      { rootMargin: "600px" } // Load the chunk earlier
+      { rootMargin: "600px" }, // Load the chunk earlier
     );
 
     if (containerRef.current) {
@@ -49,9 +50,15 @@ function ShaniGPTLazyWrapper() {
   return (
     <div ref={containerRef} className="min-h-[250px]">
       {shouldLoad ? (
-        <Suspense fallback={<div className="flex min-h-[250px] items-center justify-center text-xs text-muted-foreground/60 mono">Initializing chatbot...</div>}>
+        <Suspense
+          fallback={
+            <div className="flex min-h-[250px] items-center justify-center text-xs text-muted-foreground/60 mono">
+              Initializing chatbot...
+            </div>
+          }
+        >
           <LazyShaniGPT />
-         </Suspense>
+        </Suspense>
       ) : null}
     </div>
   );
@@ -66,10 +73,14 @@ function Index() {
     <main className="relative min-h-screen">
       <Nav />
       <Hero />
-      <div className="mt-16"><SectionDivider /></div>
+      <div className="mt-16">
+        <SectionDivider />
+      </div>
       <ShaniGPTLazyWrapper />
       <SectionDivider />
       <SelectedWork />
+      <SectionDivider />
+      <GithubContributions />
       <SectionDivider />
       <WhatIDo />
       <SectionDivider />
@@ -84,4 +95,3 @@ function Index() {
     </main>
   );
 }
-
